@@ -1,0 +1,25 @@
+{
+  "name": "atelier-vr",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Atelier virtuel WebXR : démontage et remontage de machines, par département.",
+  "scripts": {
+    "dev": "node scripts/vite.mjs dev",
+    "casque": "npm run build && node scripts/vite.mjs preview casque",
+    "check": "node node_modules/typescript/bin/tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "build": "npm run check && node scripts/vite.mjs build",
+    "preview": "node scripts/vite.mjs preview"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^9.40.0",
+    "@babylonjs/gui": "^9.40.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "iwer": "^2.9.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

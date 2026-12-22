@@ -1,0 +1,60 @@
+import type { MachineModule } from "../../../core/types.ts";
+import * as acc from "./accessoires.ts";
+import { DAMPER_R, gas, pose, SPROCKET } from "./cotes.ts";
+import * as fixe from "./fixe.ts";
+import * as mob from "./mobile.ts";
+import { parts, steps } from "./pieces.ts";
+
+
+export const moteur4: MachineModule = {
+  id: "moteur-4-cylindres",
+  department: "Génie mécanique",
+  name: "Moteur 4 cylindres essence",
+  summary: "Un moteur de 1,6 litre à double arbre à cames et 16 soupapes, à démonter et à remonter pièce par pièce.",
+  parts,
+  steps,
+  pivot: [0, 90, 0],
+  stand: fixe.stand,
+  shapes: () => ({
+    bloc: fixe.block(),
+    courroieAcc: mob.accessoryBelt(),
+    alternateur: acc.alternator(),
+    damper: acc.damper(),
+    bobines: acc.coilRail(),
+    ...Object.fromEntries([0, 1, 2, 3].map((i) => [`bougie${i + 1}`, acc.sparkPlug(i)])),
+    couvreCulasse: fixe.valveCover(),
+    carterDistrib: acc.timingCover(),
+    courroieDistrib: mob.timingBelt(),
+    tendeur: mob.tensioner(),
+    pompeEau: mob.waterPump(),
+    pignonVilo: mob.crankSprocket(),
+    pignonAdm: mob.camSprocket("in"),
+    pignonEch: mob.camSprocket("ex"),
+    rampeInjection: acc.fuelRail(),
+    collecteurAdm: acc.intakeManifold(),
+    collecteurEch: acc.exhaustManifold(),
+    paliersAac: mob.camCaps(),
+    aacAdm: mob.camshaft("in"),
+    aacEch: mob.camshaft("ex"),
+    poussoirs: mob.lifters(),
+    visCulasse: fixe.headBolts(),
+    culasse: fixe.head(),
+    ressorts: mob.springs(),
+    soupapesAdm: mob.valves("in"),
+    soupapesEch: mob.valves("ex"),
+    joint: fixe.gasket(),
+    filtreHuile: fixe.oilFilter(),
+    volant: mob.flywheel(),
+    carterHuile: fixe.oilPan(),
+    pompeHuile: fixe.oilPump(),
+    ...Object.fromEntries([0, 1, 2, 3].map((i) => [`chapeau${i + 1}`, mob.rodCap(i)])),
+    ...Object.fromEntries([0, 1, 2, 3].map((i) => [`piston${i + 1}`, mob.piston(i)])),
+    paliers: mob.mainCaps(),
+    vilebrequin: mob.crankshaft(),
+  }),
+  pose,
+  cylinders: 4,
+  gas,
+  strokeNames: ["Admission", "Compression", "Explosion", "Échappement"],
+  beltTravel: (theta) => ({ courroieDistrib: theta * SPROCKET.crank, courroieAcc: theta * DAMPER_R }),
+};
