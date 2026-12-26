@@ -97,6 +97,7 @@ export class Hud {
     };
     const nav = h("div", { class: "panel rack nav", role: "group", "aria-label": "Déplacement et zoom" },
       walk("Aller à gauche (Q ou ←)", "←", "ArrowLeft"), walk("Avancer (Z ou ↑)", "↑", "ArrowUp"), walk("Reculer (S ou ↓)", "↓", "ArrowDown"), walk("Aller à droite (D ou →)", "→", "ArrowRight"),
+      walk("Se tourner à gauche (touche A)", "⟲", "KeyQ"), walk("Se tourner à droite (touche E)", "⟳", "KeyE"),
       icon("Dézoomer (touche −)", "−", () => view.zoom(-1)), icon("Zoomer (touche +)", "+", () => view.zoom(1)),
       tool("Recentrer", () => shop.onFrame?.("machine")));
     const readout = h("div", { class: "readout" });
@@ -197,12 +198,13 @@ export class Hud {
     if (!p) {
       put(el, h("h2", {}, "Prenez une pièce"), h("ul", { class: "help" },
         h("li", {}, "Cliquez sur une pièce : sa fiche s'affiche."),
-        h("li", {}, "Glissez-la dans le sens de la flèche pour la sortir."),
+        h("li", {}, "Tirez-la dans le sens de la flèche pour la sortir."),
         h("li", {}, "Double-cliquez pour la démonter ou la remonter."),
         this.shop.kit.enabled ? h("li", {}, "Prenez un outil, puis maintenez le clic sur une vis pour la tourner. Échap repose l'outil.") : null,
-        h("li", {}, "Marcher : flèches ou Z Q S D. Se tourner : A, E. Monter, descendre : R, F."),
-        h("li", {}, "Zoomer : molette, ou touches + et −. Pièce en main, la molette l'approche ou l'éloigne."),
-        h("li", {}, "Tourner autour : glissez dans le vide.")));
+        h("li", {}, "Regarder autour de vous : glissez la souris, ou A et E."),
+        h("li", {}, "Marcher : flèches ou Z Q S D. Se lever, se baisser : R, F."),
+        h("li", {}, "Zoomer : molette, ou touches + et −."),
+        h("li", {}, "Faire le tour du moteur : glissez au clic droit.")));
       return;
     }
     const s = p.def.sheet, act = { remove: "Démonter", tighten: "Serrer les vis", install: "Remonter" }[this.shop.next(p)];

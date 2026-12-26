@@ -291,7 +291,6 @@ export class Workshop {
     if (part.state !== "installed" || part.def.fixed) return;
     const v = this.machine.canRemove(part);
     if (v.ok) return;
-    this.select(part);
     for (const r of v.reasons) this.flash.set(r, 1.4);
     this.say("info", v.message ?? `Retirez d'abord : ${list(v.reasons.map((r) => r.def.name))}.`);
   }
@@ -575,7 +574,8 @@ export class Workshop {
       m.tint(p, c, a);
       this.tinted.add(p);
     }
-    const sel = this.selected;
-    m.pointOut(this.mode === "demontage" ? next : this.mode === "libre" && sel && !sel.def.fixed && sel.state === "installed" && m.canRemove(sel).ok ? sel : undefined);
+    // En exploration, la flèche apparaît dès le survol : c'est dans ce sens qu'il faut tirer.
+    const ready = (p?: Part) => (p && !p.def.fixed && p.state === "installed" && m.canRemove(p).ok ? p : undefined);
+    m.pointOut(this.mode === "demontage" ? next : this.mode === "libre" ? (ready(this.hovers.get("souris")) ?? ready(this.selected)) : undefined);
   }
 }

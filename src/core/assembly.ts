@@ -469,6 +469,11 @@ export class Assembly {
     };
   }
 
+  /** Direction dans laquelle une pièce montée se retire, dans l'atelier. */
+  exitAxis(part: Part): Vector3 {
+    return this.slotWorld(part).axis.normalizeToNew();
+  }
+
   /** Emplacement le plus proche où la pièce peut se remonter, et sa distance. */
   nearestSlot(part: Part): { owner: Part; distance: number; center: Vector3 } {
     const p = part.node.getAbsolutePosition();

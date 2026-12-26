@@ -1,4 +1,4 @@
-/** Souris, clavier et écran tactile : se déplacer, zoomer, tourner autour de la machine, saisir, double-cliquer. */
+/** Souris, clavier et écran tactile : se déplacer et regarder comme une personne, zoomer, saisir, double-cliquer. */
 import { ArcRotateCamera, Matrix, type Scene, Vector3 } from "@babylonjs/core";
 import type { Assembly, Grabber, Hit, Part, Ray3 } from "../core/assembly.ts";
 import type { Hole, Screw, Tool } from "../core/toolkit.ts";
@@ -7,12 +7,16 @@ import type { Workshop } from "../core/workshop.ts";
 const DRAG = 6; // pixels avant de considérer un glissement
 const WALK = 1.3; // mètres par seconde
 const TURN = 1.5; // radians par seconde
+const HEAD = 0.004; // radians par pixel, en tournant la tête
+const SPIN = 0.0065; // radians par pixel, en tournant autour de la machine
+const LOW = 1.9; // au-delà, tourner autour de la machine passerait sous le sol
+const TUG = 40; // pixels : au-delà, on voulait tourner la vue et non tirer la pièce
 const NEAR = 0.22; // distance minimale au point visé par le zoom
 /** Murs, sol et plafond, avec une marge : l'œil reste entre ces bornes. */
 const INSIDE = { min: new Vector3(-3.65, 0.2, -3.05), max: new Vector3(3.65, 2.9, 3.05) };
 const CLEAR = 0.5; // on ne traverse pas la machine en marchant
 
-/** Direction de marche : droite, haut, avant, rotation. */
+/** Déplacement : droite, haut, avant, rotation sur place. */
 type Move = [right: number, up: number, ahead: number, turn: number];
 /** Touches repérées par leur place : KeyW est la touche Z d'un clavier AZERTY. */
 const KEYS: Record<string, Move> = {
@@ -21,7 +25,7 @@ const KEYS: Record<string, Move> = {
   ArrowLeft: [-1, 0, 0, 0], KeyA: [-1, 0, 0, 0],
   ArrowRight: [1, 0, 0, 0], KeyD: [1, 0, 0, 0],
   KeyR: [0, 1, 0, 0], KeyF: [0, -1, 0, 0],
-  KeyQ: [0, 0, 0, 1], KeyE: [0, 0, 0, -1],
+  KeyQ: [0, 0, 0, -1], KeyE: [0, 0, 0, 1],
 };
 
 export class DesktopInput {
@@ -32,7 +36,7 @@ export class DesktopInput {
   private shop: Workshop;
   private machine: Assembly;
   private cursor = { x: 0, y: 0 };
-  private down?: { hit: Hit; x: number; y: number; movable: boolean; told?: boolean };
+  private down?: { hit: Hit; x: number; y: number; movable: boolean };
   private dragging = false;
   private depth = 1;
   /** Distance réellement affichée, et réglage à la molette : le logement n'attire alors plus la pièce. */
@@ -47,6 +51,9 @@ export class DesktopInput {
   /** Touches et boutons de déplacement maintenus. */
   private keys = new Set<string>();
   private speed: Move = [0, 0, 0, 0];
+  /** Glissement qui tourne ou décale la vue. Sans pivot, on tourne la tête sur place. */
+  private look?: { pan: boolean; x: number; y: number };
+  private spin: { x: number; y: number; pivot?: Vector3 } = { x: 0, y: 0 };
   /** Zoom restant à parcourir (logarithme du rapport) et point qui reste fixe à l'écran. */
   private zooming?: { left: number; pivot: Vector3 };
 
@@ -62,7 +69,7 @@ export class DesktopInput {
     c.lowerRadiusLimit = 0.35;
     c.upperRadiusLimit = 3.4;
     c.lowerBetaLimit = 0.15;
-    c.upperBetaLimit = 1.9;
+    c.upperBetaLimit = 2.7; // une personne peut lever les yeux au plafond
     c.pinchDeltaPercentage = 0.01;
     c.panningSensibility = 1600;
     c.angularSensibilityX = c.angularSensibilityY = 700;
@@ -73,7 +80,8 @@ export class DesktopInput {
     c.attachControl(canvas, true);
     // La caméra reste dans la pièce, au-dessus du sol.
     c.onAfterCheckInputsObservable.add(() => {
-      c.target.set(clamp(c.target.x, -3.5, 3.5), clamp(c.target.y, 0.3, 2.2), clamp(c.target.z, -2.9, 2.9));
+      const { eye } = this.eye();
+      c.target.addInPlace(Vector3.Clamp(eye, INSIDE.min, INSIDE.max).subtractInPlace(eye));
     });
     this.camera = c;
 
@@ -154,12 +162,75 @@ export class DesktopInput {
     return { offset, eye: target.add(offset) };
   }
 
-  /** Fait avancer la marche et le zoom, une fois par image. */
+  /** Axes de la vue : droite, haut, avant. */
+  private axes(): [Vector3, Vector3, Vector3] {
+    const { alpha } = this.camera, ahead = this.eye().offset.normalize().scaleInPlace(-1);
+    const right = new Vector3(-Math.sin(alpha), 0, Math.cos(alpha));
+    return [right, Vector3.Cross(ahead, right), ahead];
+  }
+
+  /** Autour de quoi tourner : le détail visé de près, sinon la machine si elle est devant nous, sinon rien. */
+  private pivot(ray: Ray3): Vector3 | undefined {
+    const m = this.machine.tilt.position, { eye } = this.eye(), to = m.subtract(eye), far = to.length();
+    const hit = far < 0.9 ? this.machine.pick(ray) : undefined;
+    if (hit?.part.installed) return hit.point.clone();
+    return far < 4 && Vector3.Dot(to, this.axes()[2]) > far * 0.8 ? m.clone() : undefined;
+  }
+
+  /**
+   * Sans pivot, on tourne la tête sur place : `x` vers la droite, `y` vers le bas.
+   * Avec un pivot, on tourne autour ; il garde sa place à l'écran.
+   */
+  private rotate(x: number, y: number, pivot?: Vector3) {
+    const c = this.camera, { eye } = this.eye();
+    const from = pivot ? eye.subtract(pivot) : Vector3.Zero(), seen = this.axes().map((a) => Vector3.Dot(from, a));
+    c.alpha -= x;
+    c.beta = clamp(c.beta - y, c.lowerBetaLimit!, pivot ? Math.max(LOW, c.beta) : c.upperBetaLimit!);
+    const to = Vector3.Zero();
+    this.axes().forEach((a, i) => to.addInPlace(a.scale(seen[i])));
+    c.target.copyFrom(eye.add(contain(eye, to.subtract(from))).subtract(this.eye().offset));
+  }
+
+  /** Le glissement en cours agit sur la vue : tête, tour de la machine, ou décalage. */
+  private startLook(kind: "orbit" | "head" | "pan") {
+    this.framing++;
+    this.look = { pan: kind === "pan", ...this.cursor };
+    this.spin = { x: 0, y: 0, pivot: kind === "orbit" ? this.pivot(this.ray()) : undefined };
+    this.shop.hover("souris");
+    this.canvas.style.cursor = "move";
+  }
+
+  private moveLook(l: { pan: boolean; x: number; y: number }) {
+    const x = this.cursor.x - l.x, y = this.cursor.y - l.y;
+    l.x = this.cursor.x;
+    l.y = this.cursor.y;
+    if (!l.pan) {
+      this.spin.x += x;
+      this.spin.y += y;
+      return;
+    }
+    const c = this.camera, scale = (2 * c.radius * Math.tan(c.fov / 2)) / this.canvas.clientHeight, [right, up] = this.axes();
+    c.target.addInPlace(contain(this.eye().eye, right.scale(-x * scale).add(up.scale(y * scale))));
+  }
+
+  /** Tire-t-on la pièce dans le sens où elle sort ? Sinon, le glissement tourne la vue. */
+  private pulls(d: { hit: Hit; x: number; y: number }): boolean {
+    const { part, point } = d.hit;
+    if (part.state !== "installed" || this.machine.explodeAmount > 0) return true;
+    const a = this.project(point), b = this.project(point.add(this.machine.exitAxis(part).scale(0.1)));
+    const ax = b.x - a.x, ay = b.y - a.y, l = Math.hypot(ax, ay), mx = this.cursor.x - d.x, my = this.cursor.y - d.y;
+    // Pièce qui sort droit vers nous : aucune direction ne se lit à l'écran, toutes conviennent.
+    return l < 20 || ax * mx + ay * my > 0.5 * l * Math.hypot(mx, my);
+  }
+
+  /** Fait avancer la marche, la rotation et le zoom, une fois par image. */
   private travel(dt: number) {
     if (!this.enabled) {
       this.keys.clear();
       this.zooming = undefined;
       this.speed = [0, 0, 0, 0];
+      this.look = undefined;
+      this.spin = { x: 0, y: 0 };
       return;
     }
     const c = this.camera, want: Move = [0, 0, 0, 0];
@@ -170,14 +241,21 @@ export class DesktopInput {
       this.speed[i] = Math.abs(next) < 0.002 ? 0 : next;
     });
     const [right, up, ahead, turn] = this.speed;
-    if (right || up || ahead || turn) {
+    const s = this.spin;
+    if (s.x || s.y) {
+      const k = Math.abs(s.x) + Math.abs(s.y) < 0.2 ? 1 : 1 - Math.exp(-dt * 28);
+      const rate = k * (s.pivot ? SPIN : HEAD);
+      this.rotate(s.x * rate, s.y * rate, s.pivot);
+      s.x -= s.x * k;
+      s.y -= s.y * k;
+    }
+    if (turn) {
+      this.framing++;
+      this.rotate(turn * TURN * dt, 0);
+    }
+    if (right || up || ahead) {
       this.framing++;
       const { eye } = this.eye();
-      if (turn) {
-        // On tourne la tête sur place : l'œil ne bouge pas, le point visé si.
-        c.alpha += turn * TURN * dt;
-        c.target.copyFrom(eye.subtract(this.eye().offset));
-      }
       const fx = -Math.cos(c.alpha), fz = -Math.sin(c.alpha), l = Math.max(1, Math.hypot(right, ahead)), k = (WALK * dt) / l;
       const step = new Vector3((fx * ahead + fz * right) * k, up * WALK * 0.6 * dt, (fz * ahead - fx * right) * k);
       // Contre la machine, on glisse autour au lieu de la traverser.
@@ -241,6 +319,9 @@ export class DesktopInput {
   frame(radius: number, height: number, alpha?: number, beta?: number, z = 0.33, x = 0) {
     const c = this.camera, id = ++this.framing;
     this.zooming = undefined;
+    // L'élan restant ne doit pas annuler le cadrage.
+    this.speed = [0, 0, 0, 0];
+    this.spin = { x: 0, y: 0, pivot: this.spin.pivot };
     // Écran en hauteur : on recule pour garder la machine entière.
     radius = Math.min(c.upperRadiusLimit!, radius * clamp((1.2 * this.canvas.clientHeight) / this.canvas.clientWidth, 1, 2.2));
     const from = { r: c.radius, t: c.target.clone(), a: c.alpha, b: c.beta }, to = new Vector3(x, height, z);
@@ -314,8 +395,22 @@ export class DesktopInput {
   }
 
   private onDown(e: PointerEvent) {
-    if (!this.enabled || e.button !== 0) return;
+    if (!this.enabled || this.look || this.down || this.dragging || this.working || this.screw) return;
     this.track(e);
+    // À la souris, la vue est gérée ici ; au doigt, Babylon garde la rotation et le pincement.
+    const mouse = e.pointerType !== "touch";
+    if (mouse) {
+      this.holdCamera(true);
+      try {
+        this.canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Pointeur déjà relâché : le glissement s'arrêtera au bord de la page.
+      }
+      if (e.button === 1) e.preventDefault(); // pas de défilement automatique
+      if (e.button === 1 || (e.button === 0 && e.shiftKey)) return this.startLook("pan");
+      if (e.button === 2 || e.ctrlKey) return this.startLook("orbit");
+    }
+    if (e.button !== 0) return;
     const { kit } = this.shop, ray = this.ray(), hit = this.machine.pick(ray), reach = hit?.distance ?? 9;
     if (kit.enabled && !this.shop.busy) {
       const empty = kit.pickHole(ray, reach, true), small = kit.pick(ray, reach);
@@ -331,7 +426,7 @@ export class DesktopInput {
           this.holdCamera(true);
           this.working = { last: hole };
           kit.work("souris", hole);
-        }
+        } else if (mouse) this.startLook("head");
         return;
       }
       if (small?.screw) {
@@ -340,16 +435,20 @@ export class DesktopInput {
         return;
       }
     }
-    if (!hit) return;
+    if (!hit) {
+      if (mouse) this.startLook("head");
+      return;
+    }
     const movable = this.movable(hit.part);
     this.down = { hit, x: this.cursor.x, y: this.cursor.y, movable };
-    // Sur une pièce mobile, le glissement déplace la pièce et non la caméra.
+    // Le sens du glissement dira s'il déplace la pièce ou tourne la vue.
     if (movable) this.holdCamera(true);
   }
 
   private onMove(e: PointerEvent) {
     if (!this.enabled) return;
     this.track(e);
+    if (this.look) return this.moveLook(this.look);
     const { kit } = this.shop;
     if (this.working) {
       // Bouton maintenu, on passe d'une vis à la suivante.
@@ -367,16 +466,14 @@ export class DesktopInput {
       return;
     }
     const d = this.down;
-    if (d && !d.movable && !d.told && Math.hypot(this.cursor.x - d.x, this.cursor.y - d.y) > DRAG && !this.shop.busy) {
-      // La vue tourne, mais on dit pourquoi la pièce ne vient pas.
-      d.told = true;
-      this.shop.explain(d.hit.part);
+    if (d && !this.dragging && Math.hypot(this.cursor.x - d.x, this.cursor.y - d.y) > DRAG && (d.movable ? !this.pulls(d) || this.shop.busy : e.pointerType !== "touch")) {
+      this.startLook("head");
+      return this.moveLook(Object.assign(this.look!, { x: d.x, y: d.y }));
     }
     if (d && !this.dragging && d.movable && Math.hypot(this.cursor.x - d.x, this.cursor.y - d.y) > DRAG && !this.shop.busy) {
       if (this.shop.running) {
         void this.shop.beforeTouch();
         this.down = undefined;
-        this.holdCamera(false);
         return;
       }
       this.depth = d.hit.distance;
@@ -396,17 +493,24 @@ export class DesktopInput {
 
   private onUp() {
     if (!this.enabled) return;
+    this.holdCamera(false);
+    if (this.look) {
+      const d = this.down;
+      this.look = this.down = undefined;
+      this.canvas.style.cursor = "default";
+      // Petit coup sec sur une pièce bloquée : on voulait la prendre, on dit ce qui la retient.
+      if (d && !d.movable && !this.shop.busy && Math.hypot(this.cursor.x - d.x, this.cursor.y - d.y) < TUG) this.shop.explain(d.hit.part);
+      return;
+    }
     const { kit } = this.shop;
     if (this.working) {
       this.working = undefined;
       kit.rest("souris");
-      this.holdCamera(false);
       return;
     }
     if (this.screw) {
       const { screw } = this.screw;
       this.screw = undefined;
-      this.holdCamera(false);
       this.canvas.style.cursor = "default";
       if (kit.screwOf("souris")) kit.release("souris");
       else if (this.double(screw)) void kit.sendToHole(screw);
@@ -414,7 +518,6 @@ export class DesktopInput {
     }
     const d = this.down;
     this.down = undefined;
-    if (d?.movable) this.holdCamera(false);
     if (this.dragging) {
       this.dragging = false;
       this.canvas.style.cursor = "default";

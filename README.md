@@ -46,14 +46,16 @@ Si la page ne s'ouvre pas dans le casque, le pare-feu de l'ordinateur ou le Wi-F
 | La remonter | L'approcher de son emplacement et lâcher | L'approcher et relâcher | Déposer sur l'emplacement |
 | Démonter ou remonter d'un geste | | | Double-clic |
 | Approcher ou tourner la pièce tenue | Joystick | Bouger la main | Molette pour l'approcher ou l'éloigner |
-| Se déplacer | Joystick | Marcher | Flèches ou Z Q S D ; R et F pour monter ou descendre ; boutons fléchés |
-| Se tourner | Joystick | Se tourner | A et E ; glisser dans le vide pour tourner autour ; clic droit pour décaler |
+| Se déplacer | Joystick | Marcher | Flèches ou Z Q S D ; R et F pour monter ou descendre ; boutons à l'écran |
+| Tourner la tête | Joystick, ou se tourner | Se tourner | Glisser, ou A et E, ou boutons ⟲ ⟳ |
+| Faire le tour de la machine | Marcher autour | Marcher autour | Clic droit et glisser |
+| Décaler la vue | | | Maj et glisser, ou bouton du milieu |
 | Zoomer, dézoomer | S'approcher, reculer | S'approcher, reculer | Molette vers le point visé, touches + et −, boutons |
 | Revenir devant la machine | | | Bouton « Recentrer » |
 | Retourner la machine | A ou X, sans outil en main | Panneau de droite | Bouton « Retourner » |
 | Transparence | B ou Y | Panneau de droite | Bouton « Transparence » |
 
-À l'écran, on peut marcher tout en tenant une pièce. Si une pièce est bloquée, la tirer fait tourner la vue et un message dit laquelle retirer d'abord.
+À l'écran, la vue est celle d'une personne debout dans l'atelier : glisser vers la droite fait regarder à droite. On peut marcher tout en tenant une pièce. Une pièce libre ne vient que si on la tire dans le sens de sa flèche, visible au survol ; dans une autre direction, le glissement tourne la vue. Un petit coup sec sur une pièce bloquée affiche ce qu'il faut retirer d'abord.
 
 Sur un clavier QWERTY, les touches sont W A S D pour marcher, Q et E pour se tourner.
 
