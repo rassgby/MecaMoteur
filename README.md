@@ -45,10 +45,17 @@ Si la page ne s'ouvre pas dans le casque, le pare-feu de l'ordinateur ou le Wi-F
 | La sortir | Tirer dans le sens de la flèche | Tirer dans le sens de la flèche | Glisser dans le sens de la flèche |
 | La remonter | L'approcher de son emplacement et lâcher | L'approcher et relâcher | Déposer sur l'emplacement |
 | Démonter ou remonter d'un geste | | | Double-clic |
-| Approcher ou tourner la pièce tenue | Joystick | Bouger la main | |
-| Se déplacer, se tourner | Joystick | Marcher | Glisser dans le vide, molette, clic droit |
+| Approcher ou tourner la pièce tenue | Joystick | Bouger la main | Molette pour l'approcher ou l'éloigner |
+| Se déplacer | Joystick | Marcher | Flèches ou Z Q S D ; R et F pour monter ou descendre ; boutons fléchés |
+| Se tourner | Joystick | Se tourner | A et E ; glisser dans le vide pour tourner autour ; clic droit pour décaler |
+| Zoomer, dézoomer | S'approcher, reculer | S'approcher, reculer | Molette vers le point visé, touches + et −, boutons |
+| Revenir devant la machine | | | Bouton « Recentrer » |
 | Retourner la machine | A ou X, sans outil en main | Panneau de droite | Bouton « Retourner » |
 | Transparence | B ou Y | Panneau de droite | Bouton « Transparence » |
+
+À l'écran, on peut marcher tout en tenant une pièce. Si une pièce est bloquée, la tirer fait tourner la vue et un message dit laquelle retirer d'abord.
+
+Sur un clavier QWERTY, les touches sont W A S D pour marcher, Q et E pour se tourner.
 
 ## Vis et outils
 

@@ -94,6 +94,9 @@ h1, h2, p, dl, ul { margin: 0; }
 .bar hr { width: 1px; height: 24px; margin: 0 4px; border: 0; background: var(--line); }
 .rack { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 6px 8px 6px 14px; }
 .rack span { margin-right: 4px; font-size: 14px; color: var(--soft); }
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.nav { padding-left: 8px; }
+.icon { min-width: 36px; padding-inline: 0; font-size: 17px; line-height: 1.3; touch-action: none; user-select: none; }
 .readout { min-width: 220px; padding: 7px 16px; border-radius: 8px; background: var(--panel); color: var(--amber); font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
 .screws { color: var(--amber); font-weight: 600; font-variant-numeric: tabular-nums; }
 .tool { padding: 9px 13px; border: 0; border-radius: 8px; background: var(--raised); font-weight: 500; white-space: nowrap; }
@@ -106,8 +109,8 @@ h1, h2, p, dl, ul { margin: 0; }
 .s0 { --c: #338cff; } .s1 { --c: #8c59f2; } .s2 { --c: #ff660d; } .s3 { --c: #8a8a8a; }
 
 @media (max-width: 1080px) {
-  .top { left: 284px; right: 16px; top: auto; bottom: 130px; }
-  .right { width: 260px; }
+  .top { left: 284px; right: 16px; top: auto; bottom: 256px; }
+  .right { width: 260px; max-height: calc(100% - 270px); }
 }
 @media (max-width: 760px) {
   .side { width: auto; right: 16px; max-height: 40%; overflow: auto; padding: 12px; }

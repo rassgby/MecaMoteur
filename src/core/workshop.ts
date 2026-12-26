@@ -286,6 +286,16 @@ export class Workshop {
     this.changed();
   }
 
+  /** Dit pourquoi une pièce montée ne vient pas, sans compter d'erreur. */
+  explain(part: Part) {
+    if (part.state !== "installed" || part.def.fixed) return;
+    const v = this.machine.canRemove(part);
+    if (v.ok) return;
+    this.select(part);
+    for (const r of v.reasons) this.flash.set(r, 1.4);
+    this.say("info", v.message ?? `Retirez d'abord : ${list(v.reasons.map((r) => r.def.name))}.`);
+  }
+
   toggleXray() {
     this.machine.setView({ xray: !this.machine.xray });
     this.changed();

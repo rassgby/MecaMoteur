@@ -59,7 +59,7 @@ async function open(module: MachineModule) {
   const hud = new Hud(ui, shop, () => {
     sounds.unlock();
     void xr.enter();
-  }, (tool) => desktop.take(tool));
+  }, (tool) => desktop.take(tool), desktop);
   xr.onChange = (active) => {
     hud.root.classList.toggle("in-vr", active);
     if (active) desktop.take(); // repose l'outil tenu à la souris

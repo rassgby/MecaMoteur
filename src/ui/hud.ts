@@ -44,12 +44,18 @@ export function buildWelcome(root: HTMLElement, modules: MachineModule[], open: 
   root.append(screen);
 }
 
+/** Commandes de vue offertes par l'entrée souris et clavier. */
+export interface View {
+  zoom(steps: number): void;
+  hold(code: string, on: boolean): void;
+}
+
 export class Hud {
   private shop: Workshop;
   readonly root: HTMLElement;
   private vr: HTMLButtonElement;
 
-  constructor(parent: HTMLElement, shop: Workshop, enterVr: () => void, take: (tool?: Tool) => void) {
+  constructor(parent: HTMLElement, shop: Workshop, enterVr: () => void, take: (tool?: Tool) => void, view: View) {
     this.shop = shop;
     const m = shop.machine, { kit } = shop;
     const modes = MODES.map((mode) => h("button", { type: "button", class: "mode", onclick: () => void shop.setMode(mode.id) }, h("strong", {}, mode.name), h("span", {}, mode.hint)));
@@ -72,6 +78,27 @@ export class Hud {
     const screws = tool("Vis et outils", () => void shop.setTools(!kit.enabled));
     const chips = kit.tools.map((t) => ({ t, el: h("button", { type: "button", class: "tool", title: t.def.name, onclick: () => take(t) }, t.def.short) }));
     const rack = h("div", { class: "panel rack" }, h("span", {}, "Outils"), ...chips.map((c) => c.el));
+    const icon = (label: string, sign: string, run?: () => void) => h("button", { type: "button", class: "tool icon", title: label, "aria-label": label, onclick: run }, sign);
+    const walk = (label: string, sign: string, code: string) => {
+      const b = icon(label, sign);
+      b.classList.add("walk");
+      b.addEventListener("pointerdown", (e) => {
+        b.setPointerCapture(e.pointerId);
+        view.hold(code, true);
+      });
+      for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(end, () => view.hold(code, false));
+      // Activé au clavier : un petit pas.
+      b.addEventListener("click", (e) => {
+        if (e.detail !== 0) return;
+        view.hold(code, true);
+        setTimeout(() => view.hold(code, false), 250);
+      });
+      return b;
+    };
+    const nav = h("div", { class: "panel rack nav", role: "group", "aria-label": "Déplacement et zoom" },
+      walk("Aller à gauche (Q ou ←)", "←", "ArrowLeft"), walk("Avancer (Z ou ↑)", "↑", "ArrowUp"), walk("Reculer (S ou ↓)", "↓", "ArrowDown"), walk("Aller à droite (D ou →)", "→", "ArrowRight"),
+      icon("Dézoomer (touche −)", "−", () => view.zoom(-1)), icon("Zoomer (touche +)", "+", () => view.zoom(1)),
+      tool("Recentrer", () => shop.onFrame?.("machine")));
     const readout = h("div", { class: "readout" });
     const down = tool("Tout démonter", () => void shop.reset(false)), up = tool("Tout remonter", () => void shop.reset(true));
     const legend = h("div", { class: "legend" }, ...m.module.strokeNames.map((n, i) => h("span", { class: `s${i}` }, n)));
@@ -81,7 +108,7 @@ export class Hud {
       h("nav", { class: "panel side" }, h("header", {}, h("span", {}, m.module.department), h("h1", {}, m.module.name)), h("div", { class: "modes" }, ...modes), partsList),
       h("div", { class: "top" }, step, toast),
       h("div", { class: "right" }, this.vr, sheet),
-      h("div", { class: "bottom" }, legend, readout, rack,
+      h("div", { class: "bottom" }, legend, readout, h("div", { class: "row" }, rack, nav),
         h("div", { class: "panel bar" }, xray, cut, h("label", { class: "range" }, "Vue éclatée", slider), h("hr"), run, speedBox, h("hr"), screws, flip, down, up)),
     );
     parent.append(this.root);
@@ -169,11 +196,13 @@ export class Hud {
     const p = this.shop.selected;
     if (!p) {
       put(el, h("h2", {}, "Prenez une pièce"), h("ul", { class: "help" },
-        h("li", {}, "Cliquez sur une pièce pour voir sa fiche."),
-        h("li", {}, "Faites-la glisser dans le sens de la flèche pour la sortir."),
+        h("li", {}, "Cliquez sur une pièce : sa fiche s'affiche."),
+        h("li", {}, "Glissez-la dans le sens de la flèche pour la sortir."),
         h("li", {}, "Double-cliquez pour la démonter ou la remonter."),
         this.shop.kit.enabled ? h("li", {}, "Prenez un outil, puis maintenez le clic sur une vis pour la tourner. Échap repose l'outil.") : null,
-        h("li", {}, "Glissez dans le vide pour tourner autour, molette pour zoomer, clic droit pour décaler.")));
+        h("li", {}, "Marcher : flèches ou Z Q S D. Se tourner : A, E. Monter, descendre : R, F."),
+        h("li", {}, "Zoomer : molette, ou touches + et −. Pièce en main, la molette l'approche ou l'éloigne."),
+        h("li", {}, "Tourner autour : glissez dans le vide.")));
       return;
     }
     const s = p.def.sheet, act = { remove: "Démonter", tighten: "Serrer les vis", install: "Remonter" }[this.shop.next(p)];
